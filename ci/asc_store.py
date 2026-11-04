@@ -57,6 +57,10 @@ class ASC:
         data = r.json() if r.content and "json" in r.headers.get("content-type", "") else {}
         if r.status_code not in ok:
             errs = "; ".join(f"{e.get('title', '')}: {e.get('detail', '')}" for e in data.get("errors", [])) or r.text[:300]
+            for e in data.get("errors", []):   # Apple puts the real reasons in meta.associatedErrors
+                for key, lst in (e.get("meta", {}).get("associatedErrors") or {}).items():
+                    for a in lst:
+                        errs += f" | {a.get('code', '')}: {a.get('detail', '')}"
             raise RuntimeError(f"{method} {path} → {r.status_code}: {errs}")
         return data
 
@@ -234,6 +238,8 @@ def attach_build():
     if not valid:
         raise RuntimeError("no processed build yet")
     LATEST_BUILD = valid[0]
+    note(f"Build {LATEST_BUILD['attributes'].get('version')}: export compliance answer = "
+         f"{LATEST_BUILD['attributes'].get('usesNonExemptEncryption')}")
     if VERSION:
         asc.call("PATCH", f"/v1/appStoreVersions/{VERSION['id']}/relationships/build",
                  {"data": {"type": "builds", "id": LATEST_BUILD["id"]}})
