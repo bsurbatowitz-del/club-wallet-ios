@@ -6,7 +6,7 @@ Hi {name},
 Your {club} membership card for {season} is ready!
 
 iPhone: open the attached file "{pass_filename}" and tap "Add" to put the card in Apple Wallet.
-Android: tap the "Add to Google Wallet" button below.
+Other phones: tap the "Add to Google Wallet" button below.
 
 Your card shows a QR code with your registration number ({reg}), name and email.
 The card image is also attached in case you want to print it.

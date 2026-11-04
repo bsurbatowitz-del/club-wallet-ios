@@ -1,9 +1,14 @@
 name: App Store listing (draft)
 
 # Runs only when started by hand (Actions → App Store listing → Run workflow).
-# Fills in texts, screenshots and TestFlight info in App Store Connect. Never submits for review.
+# Fills in texts, screenshots and TestFlight info in App Store Connect.
+# Submits for App Review only if "submit" is added to the steps by hand.
 on:
   workflow_dispatch:
+    inputs:
+      steps:
+        description: "Steps (app_info, version_texts, screenshots, review_info, attach_build, testflight, submit)"
+        default: "app_info,version_texts,screenshots,review_info,attach_build,testflight"
 
 jobs:
   listing:
@@ -14,6 +19,7 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       BUNDLE_ID: ${{ vars.BUNDLE_ID }}
+      STEPS: ${{ inputs.steps }}
     steps:
       - uses: actions/checkout@v5
       - run: pip install --quiet pyjwt cryptography requests

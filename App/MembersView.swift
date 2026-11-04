@@ -249,7 +249,7 @@ struct MemberDetailView: View {
             } header: {
                 Text("Test & send")
             } footer: {
-                Text("Google Wallet passes can only be saved on Android phones – on iPhone the link shows Google's web page.")
+                Text("On this iPhone, the Google Wallet link opens Google's web page for the card.")
             }
             if working { Section { HStack { ProgressView(); Text("Working…") } } }
         }

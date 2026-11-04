@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Fill in the App Store listing and TestFlight info from store/ – as drafts. NEVER submits anything for review.
+"""Fill in the App Store listing and TestFlight info from store/ – as drafts.
+
+STEPS (env, comma-separated) picks the sections to run; default: all draft sections
+(app_info, version_texts, screenshots, review_info, attach_build, testflight).
+The extra step "submit" (re)submits the version for App Review. It only runs when STEPS names it
+explicitly, i.e. when the owner chose it in the workflow form.
 
 Uses the App Store Connect API key from the repository secrets (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8) and
 the BUNDLE_ID variable. Every section is independent: a failure is reported and the rest continues.
@@ -133,6 +138,11 @@ def get_version():
         st = v["attributes"].get("appVersionState") or v["attributes"].get("appStoreState")
         if st in edit_states:
             return v
+    live = ("READY_FOR_DISTRIBUTION", "READY_FOR_SALE", "ACCEPTED", "PENDING_DEVELOPER_RELEASE", "REPLACED_WITH_NEW_VERSION")
+    for v in vs:   # e.g. a version waiting in a submission with unresolved issues
+        st = v["attributes"].get("appVersionState") or v["attributes"].get("appStoreState")
+        if st not in live:
+            return v
     d = asc.call("POST", "/v1/appStoreVersions", {"data": {"type": "appStoreVersions",
                  "attributes": {"platform": "IOS", "versionString": "1.0"},
                  "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})
@@ -249,12 +259,36 @@ def testflight():
     note("TestFlight: test description, feedback email, review contact and 'What to test' set")
 
 
-app_info()
-version_texts()
-screenshots()
-review_info()
-attach_build()
-testflight()
-note("Nothing was submitted. Review everything in App Store Connect, then press 'Add for Review' yourself.")
+# ------------------------------------------------------------------ App Review (only when asked)
+@section("Submit for App Review")
+def submit():
+    subs = asc.get("/v1/reviewSubmissions", **{"filter[app]": APP, "filter[platform]": "IOS", "limit": 20})["data"]
+    for s in subs:
+        note(f"Review submission {s['id']}: {s['attributes'].get('state')}")
+    open_sub = next((s for s in subs if s["attributes"].get("state") in ("UNRESOLVED_ISSUES", "READY_FOR_REVIEW")), None)
+    if not open_sub:
+        raise RuntimeError("no open review submission to resubmit – press 'Add for Review' in App Store Connect")
+    asc.call("PATCH", f"/v1/reviewSubmissions/{open_sub['id']}", {"data": {"type": "reviewSubmissions", "id": open_sub["id"],
+             "attributes": {"submitted": True}}})
+    st = asc.get(f"/v1/reviewSubmissions/{open_sub['id']}")["data"]["attributes"].get("state")
+    note(f"Submitted for App Review (submission {open_sub['id']} is now {st})")
+
+
+DRAFT = ["app_info", "version_texts", "screenshots", "review_info", "attach_build", "testflight"]
+STEPS = [x.strip() for x in (os.environ.get("STEPS") or ",".join(DRAFT)).split(",") if x.strip()]
+note("Steps: " + ", ".join(STEPS))
+if any(x in STEPS for x in ("screenshots", "review_info", "attach_build")) and "version_texts" not in STEPS:
+    VERSION = get_version()
+fns = {f.__name__: f for f in (app_info, version_texts, screenshots, review_info, attach_build, testflight, submit)}
+for x in STEPS:
+    if x not in fns:
+        warn(f"unknown step {x}")
+        continue
+    if x == "submit" and problems:
+        warn("Not submitted, because an earlier step failed")
+        continue
+    fns[x]()
+if "submit" not in STEPS:
+    note("Nothing was submitted. Review everything in App Store Connect, then press 'Add for Review' yourself.")
 if problems:
     print(f"::warning title=Summary::{len(problems)} section(s) need attention – see warnings above")
