@@ -9,6 +9,7 @@ explicitly, i.e. when the owner chose it in the workflow form.
 Uses the App Store Connect API key from the repository secrets (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8) and
 the BUNDLE_ID variable. Every section is independent: a failure is reported and the rest continues.
 """
+import functools
 import hashlib
 import json
 import os
@@ -65,6 +66,7 @@ class ASC:
 
 def section(name):
     def wrap(fn):
+        @functools.wraps(fn)
         def run(*a, **k):
             try:
                 fn(*a, **k)
