@@ -274,12 +274,37 @@ def submit():
     for s in subs:
         note(f"Review submission {s['id']}: {s['attributes'].get('state')}")
     open_sub = next((s for s in subs if s["attributes"].get("state") in ("UNRESOLVED_ISSUES", "READY_FOR_REVIEW")), None)
-    if not open_sub:
-        raise RuntimeError("no open review submission to resubmit – press 'Add for Review' in App Store Connect")
+    if not open_sub:   # e.g. after "cancel": make a new submission containing the version
+        v = VERSION or get_version()
+        open_sub = asc.call("POST", "/v1/reviewSubmissions", {"data": {"type": "reviewSubmissions",
+                            "attributes": {"platform": "IOS"},
+                            "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})["data"]
+        asc.call("POST", "/v1/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems",
+                 "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": open_sub["id"]}},
+                                   "appStoreVersion": {"data": {"type": "appStoreVersions", "id": v["id"]}}}}})
+        note(f"New review submission {open_sub['id']} created for version {v['attributes'].get('versionString')}")
     asc.call("PATCH", f"/v1/reviewSubmissions/{open_sub['id']}", {"data": {"type": "reviewSubmissions", "id": open_sub["id"],
              "attributes": {"submitted": True}}})
     st = asc.get(f"/v1/reviewSubmissions/{open_sub['id']}")["data"]["attributes"].get("state")
     note(f"Submitted for App Review (submission {open_sub['id']} is now {st})")
+
+
+@section("Withdraw from review")
+def cancel():
+    """Take a waiting submission back so texts/screenshots can be changed (only when named in STEPS)."""
+    subs = asc.get("/v1/reviewSubmissions", **{"filter[app]": APP, "filter[platform]": "IOS", "limit": 20})["data"]
+    w = next((s for s in subs if s["attributes"].get("state") == "WAITING_FOR_REVIEW"), None)
+    if not w:
+        note("Nothing waiting for review – nothing to withdraw")
+        return
+    asc.call("PATCH", f"/v1/reviewSubmissions/{w['id']}", {"data": {"type": "reviewSubmissions", "id": w["id"],
+             "attributes": {"canceled": True}}})
+    for _ in range(30):
+        time.sleep(10)
+        st = asc.get(f"/v1/reviewSubmissions/{w['id']}")["data"]["attributes"].get("state")
+        if st not in ("CANCELING", "WAITING_FOR_REVIEW"):
+            break
+    note(f"Withdrawn from review (submission now {st})")
 
 
 @section("Status")
@@ -304,7 +329,7 @@ STEPS = [x.strip() for x in (os.environ.get("STEPS") or ",".join(DRAFT)).split("
 note("Steps: " + ", ".join(STEPS))
 if any(x in STEPS for x in ("screenshots", "review_info", "attach_build")) and "version_texts" not in STEPS:
     VERSION = get_version()
-fns = {f.__name__: f for f in (app_info, version_texts, screenshots, review_info, attach_build, testflight, submit, status)}
+fns = {f.__name__: f for f in (app_info, version_texts, screenshots, review_info, attach_build, testflight, submit, status, cancel)}
 for x in STEPS:
     if x not in fns:
         warn(f"unknown step {x}")
