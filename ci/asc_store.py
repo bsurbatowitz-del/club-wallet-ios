@@ -274,15 +274,18 @@ def submit():
     for s in subs:
         note(f"Review submission {s['id']}: {s['attributes'].get('state')}")
     open_sub = next((s for s in subs if s["attributes"].get("state") in ("UNRESOLVED_ISSUES", "READY_FOR_REVIEW")), None)
-    if not open_sub:   # e.g. after "cancel": make a new submission containing the version
-        v = VERSION or get_version()
+    if not open_sub:   # e.g. after "cancel": make a new submission
         open_sub = asc.call("POST", "/v1/reviewSubmissions", {"data": {"type": "reviewSubmissions",
                             "attributes": {"platform": "IOS"},
                             "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})["data"]
+        note(f"New review submission {open_sub['id']} created")
+    items = asc.get(f"/v1/reviewSubmissions/{open_sub['id']}/items")["data"]
+    if not [i for i in items if i["attributes"].get("state") != "REMOVED"]:
+        v = VERSION or get_version()
         asc.call("POST", "/v1/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems",
                  "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": open_sub["id"]}},
                                    "appStoreVersion": {"data": {"type": "appStoreVersions", "id": v["id"]}}}}})
-        note(f"New review submission {open_sub['id']} created for version {v['attributes'].get('versionString')}")
+        note(f"Version {v['attributes'].get('versionString')} added to submission {open_sub['id']}")
     asc.call("PATCH", f"/v1/reviewSubmissions/{open_sub['id']}", {"data": {"type": "reviewSubmissions", "id": open_sub["id"],
              "attributes": {"submitted": True}}})
     st = asc.get(f"/v1/reviewSubmissions/{open_sub['id']}")["data"]["attributes"].get("state")
