@@ -282,12 +282,29 @@ def submit():
     note(f"Submitted for App Review (submission {open_sub['id']} is now {st})")
 
 
+@section("Status")
+def status():
+    for v in asc.get(f"/v1/apps/{APP}/appStoreVersions", **{"filter[platform]": "IOS", "limit": 5})["data"]:
+        a = v["attributes"]
+        note(f"Version {a.get('versionString')} ({v['id']}): {a.get('appVersionState')} / {a.get('appStoreState')}")
+        try:
+            b = asc.get(f"/v1/appStoreVersions/{v['id']}/build")["data"]
+            note(f"  build: {b and b['attributes'].get('version')}")
+        except RuntimeError as exc:
+            note(f"  build: {exc}")
+    for s in asc.get("/v1/reviewSubmissions", **{"filter[app]": APP, "limit": 10})["data"]:
+        a = s["attributes"]
+        items = asc.get(f"/v1/reviewSubmissions/{s['id']}/items")["data"]
+        note(f"Submission {s['id']}: {a.get('state')}, submitted {a.get('submittedDate')}, items: "
+             + ", ".join(i["attributes"].get("state", "?") for i in items))
+
+
 DRAFT = ["app_info", "version_texts", "screenshots", "review_info", "attach_build", "testflight"]
 STEPS = [x.strip() for x in (os.environ.get("STEPS") or ",".join(DRAFT)).split(",") if x.strip()]
 note("Steps: " + ", ".join(STEPS))
 if any(x in STEPS for x in ("screenshots", "review_info", "attach_build")) and "version_texts" not in STEPS:
     VERSION = get_version()
-fns = {f.__name__: f for f in (app_info, version_texts, screenshots, review_info, attach_build, testflight, submit)}
+fns = {f.__name__: f for f in (app_info, version_texts, screenshots, review_info, attach_build, testflight, submit, status)}
 for x in STEPS:
     if x not in fns:
         warn(f"unknown step {x}")
