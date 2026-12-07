@@ -19,7 +19,8 @@
   "testflight": {
     "description": "Sports Club Wallet Cards makes Apple Wallet membership cards from your club's member list and emails them to every member. Try it with Settings → Load sample club.",
     "feedback_email": "b.surbatowitz@icloud.com",
-    "whats_new": "What's new:\n• Removed references to other phone platforms from the app.\n• Member page: the note under \"Test & send\" now says the Google Wallet link opens Google's web page for the card.\n• Default email message: the Google Wallet line now starts with \"Other phones:\" (only for new setups; a message you already wrote is not changed).\nNothing else changed. Please check that making cards, adding a card to Apple Wallet and emailing cards still work as before."
+    "whats_new": "What's new in 1.1:\n• Built with Apple's newest tools (Xcode 27.2, iOS 27 SDK).\n• No new features and no changes to how the app works.\nPlease test: open the app, load your club (or Settings → Load sample club), make a card, add it to Apple Wallet and send yourself a test email. Everything should work as in 1.0."
   },
-  "name": "Sports Club Wallet Cards"
+  "name": "Sports Club Wallet Cards",
+  "whats_new": "Built with Apple's newest tools (iOS 27 SDK). No changes to how the app works."
 }
